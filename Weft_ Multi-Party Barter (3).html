@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weft: Multi-Party Barter</title>
+<meta name="claude:search" content="Weft is a prototype multi-party barter app for vintage clothing. You pick pieces you want, list your own, and it finds a trade loop where each person gives one item and gets one. Members and items are sample data, styled in cream, indigo, rust and sage.">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5eeda;--card:#fdf9ec;--ink:#27305a;--mute:#5d6384;--indigo:#2f3a6e;--on:#f9f4e4;--rust:#a94a27;--sage:#8a9a7b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171b30;--card:#222844;--ink:#f1ead6;--mute:#b4b6cc;--indigo:#aab4ec;--on:#171b30;--rust:#e58a62}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171b30;--card:#222844;--ink:#f1ead6;--mute:#b4b6cc;--indigo:#aab4ec;--on:#171b30;--rust:#e58a62}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+header{display:flex;gap:12px;align-items:center}h1{margin:0;font-size:32px;line-height:1.1;font-weight:500}header p,small{margin:0;color:var(--mute);display:block}
+nav{display:flex;gap:8px;margin:20px 0 12px}
+button,input,select{font:inherit;border-radius:8px;border:1.5px solid var(--indigo);padding:8px 14px;background:transparent;color:var(--ink)}
+button{cursor:pointer}button[aria-pressed=true],.go{background:var(--indigo);color:var(--on)}
+:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--sage)}
+.row>div:nth-child(2){flex:1;min-width:0}
+.sw{width:56px;height:56px;flex:none;border-radius:6px;background:repeating-linear-gradient(45deg,#0000 0 3px,#fff3 3px 5px),repeating-linear-gradient(-45deg,#0000 0 3px,#0002 3px 5px),var(--c)}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}form input{flex:1;min-width:160px}option{background:var(--card)}
+.loop{background:var(--card);border-radius:16px;padding:16px;margin-top:8px}
+.loop li{margin:8px 0}.loop b{font-weight:600;color:var(--rust)}
+</style></head><body><main>
+<header><svg id="logo" width="60" height="60" viewBox="-30 -30 60 60" aria-hidden="true"></svg><div><h1>Weft</h1><p>Barter, woven together</p></div></header>
+<nav id="nav"></nav><div id="view" aria-live="polite"></div>
+<p><small>Prototype with sample members. No real trades are sent.</small></p>
+</main><script>
+const C={Jacket:'#8a5a3b',Denim:'#46618f',Knit:'#8a9a7b',Dress:'#a94a27',Boots:'#5b4034'};
+const people={Maya:['Denim','Boots'],Theo:['Knit'],June:['Jacket'],Ravi:['Dress','Jacket'],Lena:['Boots','Denim']};
+let items=[['Chore coat, 1960s','Jacket','Maya'],['Selvedge jeans, W30','Denim','Theo'],['Fair Isle sweater, M','Knit','June'],['Prairie dress, S','Dress','Lena'],['Roper boots, size 9','Boots','Ravi'],['Corduroy blazer, L','Jacket','You'],['Washed denim overalls','Denim','You']];
+let wants=[],tab='Browse',sent=false,note='';
+try{const s=JSON.parse(localStorage.getItem('weft'));if(s){items=s.items;wants=s.wants}}catch(e){}
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem('weft',JSON.stringify({items,wants}))}catch(e){}};
+function findLoop(){
+ let best=null;
+ const walk=(giver,path,seen)=>{
+  if(best&&path.length+1>=best.length)return;
+  items.forEach((it,i)=>{
+   const [,cat,owner]=it;if(owner!==giver)return;
+   for(const p in people){if(!seen.includes(p)&&people[p].includes(cat))walk(p,[...path,{from:giver,to:p,i}],[...seen,p])}
+   if(giver!=='You'&&wants.includes(i)){const l=[...path,{from:giver,to:'You',i}];if(!best||l.length<best.length)best=l}
+  })};
+ walk('You',[],['You']);return best;
+}
+const row=(it,extra)=>`<div class="row"><div class="sw" style="--c:${C[it[1]]}"></div><div>${esc(it[0])}<small>${it[2]==='You'?it[1]:it[2]+' wants '+people[it[2]].join(' or ').toLowerCase()}</small></div>${extra}</div>`;
+function render(){
+ const loop=findLoop();
+ nav.innerHTML=['Browse','My closet','My loop'].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}${t==='My loop'&&loop?' (ready)':''}</button>`).join('');
+ let h='';
+ if(tab==='Browse')h='<small>Tap the pieces you’d trade for.</small>'+items.map((it,i)=>it[2]==='You'?'':row(it,`<button data-want="${i}" aria-pressed="${wants.includes(i)}">${wants.includes(i)?'Wanted':'Want'}</button>`)).join('');
+ else if(tab==='My closet')h=items.map((it,i)=>it[2]==='You'?row(it,`<button data-del="${i}">Remove</button>`):'').join('')+`<form id="add"><input name="n" required maxlength="50" placeholder="Piece and size" aria-label="Piece and size"><select name="c" aria-label="Type">${Object.keys(C).map(c=>`<option>${c}</option>`).join('')}</select><button class="go">List piece</button></form>`;
+ else if(!wants.length)h='<p>Want at least one piece in Browse to start a loop.</p>';
+ else if(!loop)h='<p>No loop yet. Want another piece, or list something new in your closet.</p>';
+ else h=`<div class="loop"><h2>${loop.length}-person loop</h2><ol>${loop.map(s=>`<li><b>${s.from}</b> ${s.from==='You'?'send':'sends'} ${esc(items[s.i][0])} to <b>${s.to==='You'?'you':s.to}</b></li>`).join('')}</ol>${sent?'<p role="status">Proposed. In a live app, the trade happens only after everyone accepts.</p>':'<button class="go" data-send>Propose this loop</button>'}</div>`;
+ view.innerHTML=h;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab)tab=d.tab;
+ else if(d.want){const i=+d.want;wants=wants.includes(i)?wants.filter(x=>x!==i):[...wants,i];sent=false}
+ else if(d.del){const i=+d.del;items.splice(i,1);wants=wants.map(x=>x>i?x-1:x);sent=false}
+ else if('send' in d)sent=true;
+ else return;
+ save();render();
+});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;items.push([f.n.value,f.c.value,'You']);sent=false;save();render()});
+logo.innerHTML=[['var(--indigo)',0],['var(--rust)',Math.PI]].map(([c,o])=>`<path fill="none" stroke="${c}" stroke-width="5" d="M${Array.from({length:121},(_,k)=>{const a=k/120*2*Math.PI,r=21+5*Math.sin(6*a+o);return (r*Math.cos(a)).toFixed(1)+' '+(r*Math.sin(a)).toFixed(1)}).join('L')}Z"/>`).join('');
+render();
+</script></body></html>
